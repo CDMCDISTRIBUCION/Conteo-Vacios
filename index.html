@@ -146,6 +146,7 @@ tr.gsub td{font-weight:700;border-bottom:2px solid var(--line)}
 .mgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:start}
 .mail{background:#fff;color:#111;border:1px solid #d6d6d0;border-radius:8px;padding:14px;font:14px/1.45 Calibri,Arial,sans-serif;overflow-x:auto;margin-top:12px}
 .mail p{margin:0 0 10px}
+.mail td,.mail th{border-bottom:0}
 .mh{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 .mh label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mut)}
 .mh .wide{grid-column:1/-1}
@@ -271,7 +272,7 @@ dialog input{font:inherit;font-size:16px;border:1px solid var(--line);border-rad
       <div class="mail" id="m1"></div><div class="actions" style="margin-top:12px"><button class="btn" data-send="stock">Enviar mail</button><span class="sent" id="st-stock"></span></div><div class="actions alt"><span style="font-size:13px;color:var(--mut)">Si el envío no funciona:</span><a class="btn sec small" data-oa="stock" href="#">App de Outlook</a><a class="btn sec small" data-ow="stock" target="_blank" rel="noopener" href="#">Abrir en Outlook</a><button class="btn sec small" data-cpto="stock">Copiar destinatarios</button><button class="btn sec small" data-cpsj="stock">Copiar asunto</button><button class="btn sec small" data-copy="stock">Copiar con tablas</button><button class="btn sec small" data-sent="stock">Marcar enviado a mano</button></div>
     </div>
     <div class="card"><h2>Mail 2 · Envases Otros</h2><div class="mh"><label>Para<input type="text" data-cfg="viajes.to" placeholder="destinatario@empresa.com; otro@empresa.com"></label><label>CC<input type="text" data-cfg="viajes.cc" placeholder="opcional"></label><label class="wide">Asunto<input type="text" data-cfg="viajes.subject"></label></div>
-      <div class="mgrid"><div class="ed scroll"><p class="lead">Propuesta según paletas ÷ paletas por viaje. Ajustá, destildá o agregá.</p><table><thead><tr><th></th><th class="n">Viajes</th><th>Detalle</th></tr></thead><tbody id="vj"></tbody></table><div class="actions" style="margin-top:8px"><button class="btn sec small" id="vj-add">Agregar viaje</button><button class="btn sec small" id="vj-reset">Volver a la propuesta</button></div></div>
+      <div class="mgrid"><div class="ed scroll"><p class="lead">Viajes de CCU y esqueletos: paletas ÷ paletas por viaje, solo viajes completos. Ajustá, destildá o agregá.</p><table><thead><tr><th></th><th class="n">Viajes</th><th>Detalle</th></tr></thead><tbody id="vj"></tbody></table><div class="actions" style="margin-top:8px"><button class="btn sec small" id="vj-add">Agregar viaje</button><button class="btn sec small" id="vj-reset">Volver a la propuesta</button></div></div>
       <div class="mail" id="m2"></div></div><div class="actions" style="margin-top:12px"><button class="btn" data-send="viajes">Enviar mail</button><span class="sent" id="st-viajes"></span></div><div class="actions alt"><span style="font-size:13px;color:var(--mut)">Si el envío no funciona:</span><a class="btn sec small" data-oa="viajes" href="#">App de Outlook</a><a class="btn sec small" data-ow="viajes" target="_blank" rel="noopener" href="#">Abrir en Outlook</a><button class="btn sec small" data-cpto="viajes">Copiar destinatarios</button><button class="btn sec small" data-cpsj="viajes">Copiar asunto</button><button class="btn sec small" data-copy="viajes">Copiar con tablas</button><button class="btn sec small" data-sent="viajes">Marcar enviado a mano</button></div>
     </div>
     <div class="card"><h2>Mail 3 · Proyectado Litro</h2><div class="mh"><label>Para<input type="text" data-cfg="clasif.to" placeholder="destinatario@empresa.com; otro@empresa.com"></label><label>CC<input type="text" data-cfg="clasif.cc" placeholder="opcional"></label><label class="wide">Asunto<input type="text" data-cfg="clasif.subject"></label></div>
@@ -548,8 +549,14 @@ function stockTables(){
   const d=stockData();
   return[["Paletas",["Paletas","Cantidad"],d.paletas.map(x=>[x.nombre,fmt(x.cantidad)])],["Chapadur",["Chapadur","Cantidad"],d.chapadur.map(x=>[x.nombre,fmt(x.cantidad)])],["Barriles",["Barriles","Paletas","Unidades","Boxes"],d.barriles.map(x=>[x.nombre,fmt(x.paletas),x.unidades==null?"–":fmt(x.unidades),fmt(x.boxes)])]];
 }
-function viajesAuto(){return active().filter(s=>s.viaje&&Q(s.id)>=s.viaje).map(s=>({id:s.id,label:s.viajeLabel||s.nombre,n:Math.floor(Q(s.id)/s.viaje),on:true}))}
-const viajesList=()=>cur.viajes||viajesAuto();
+// Mail 2 · Envases Otros: solo las líneas con "Texto en viajes para activar" (CCU, esqueletos, etc.)
+const m2Lines=()=>active().filter(s=>s.viajeLabel&&s.viaje).sort((a,b)=>(a.orden||0)-(b.orden||0));
+function viajesAuto(){return m2Lines().map(s=>({id:s.id,label:s.viajeLabel,n:Math.floor(Q(s.id)/s.viaje),pal:Q(s.id),viaje:s.viaje,on:true}))}
+const vov=()=>(cur.proy.vov=cur.proy.vov||[]);
+function viajesList(){
+  const ov=vov();
+  return viajesAuto().map(a=>{const o=ov.find(x=>x.id===a.id);return o?{...a,...o,auto:a.n}:{...a,auto:a.n}}).concat(ov.filter(x=>x.manual));
+}
 const vtxt=v=>v.n+" – "+(v.n===1?"Viaje":"Viajes")+" de "+v.label;
 /* Mail 3 · Proyectado Litro */
 const STELLA_DIV=6; // de cada paleta clasificada por turno, 1/6 se toma como Stella (ajustable)
@@ -565,7 +572,7 @@ function proyCalc(){
   const dd=d=>({ing:d.ingSC||0,cl:d.ingCl||0,clAz:Math.round((d.ingCl||0)/V),c:T.reduce((a,t)=>a+pal(d[t]),0),az:T.reduce((a,t)=>a+Math.round(pal(d[t])/V),0),st:T.reduce((a,t)=>a+pal(d[t])/(STELLA_DIV*V),0)});
   const d1=dd(P.d1),d2=dd(P.d2);
   const sal1=sc0+d1.ing-d1.c,sal2=sal1+d2.ing-d2.c;
-  const vAz=azV+d1.clAz+d2.clAz+d1.az+d2.az,vSt=stX+d1.st+d2.st;
+  const vAz=azV+d1.az+d2.az,vSt=stX+d1.st+d2.st;
   const sol=Math.max(0,Math.round(vAz+vSt)-(P.pend||0));
   return{L,V,sc0,az:azP,st:stP,cl:azP+stP,azV,stX,sal1,sal2,vAz,vSt,sol,d1,d2};
 }
@@ -575,7 +582,7 @@ function clasifTables(){
   const tot=p.L.reduce((a,s)=>a+Q(s.id),0),tc=p.L.filter(s=>!s.sc).reduce((a,s)=>a+Math.round(Q(s.id)/(s.viaje||V)),0);
   const sub=["","Env. 1000 x 12 Cerveza",fmt(tot),"",fmt(tc)];sub.sub=1;rows.push(sub);
   const pal=t=>Number((t&&t.a)||0);
-  const day=(d,lab)=>[[lab,"Ingresos Chasis S/C",fmt(d.ingSC||0),"",""],[ "","Ingresos Chasis Clasif.",fmt(d.ingCl||0),fmt(Math.round((d.ingCl||0)/V)),""],...["tm","tt","tn"].map((t,i)=>["","clasif T."+"MTN"[i],fmt(pal(d[t])),fmt(Math.round(pal(d[t])/V)),f1(pal(d[t])/(STELLA_DIV*V))])];
+  const day=(d,lab)=>[[lab,"Ingresos Chasis S/C",fmt(d.ingSC||0),"",""],...["tm","tt","tn"].map((t,i)=>["","clasif T."+"MTN"[i],fmt(pal(d[t])),fmt(Math.round(pal(d[t])/V)),f1(pal(d[t])/(STELLA_DIV*V))])];
   const hl=r=>(r.hl=1,r),red=r=>(r.red=1,r);
   const R2=[hl(["","Stock Clasificado",fmt(p.cl),fmt(p.azV),fmt(Math.round(p.stX))]),red(["","Envases Sin Clasificar",fmt(p.sc0),"",""]),...day(P.d1,"HOY"),hl(["","saldo S/C Mañana 05hs",fmt(p.sal1),"",""]),...day(P.d2,dm(nextDay(cur.fecha))),hl(["","saldo S/C 21 hs",fmt(p.sal2),"",""]),hl(["","Viajes clasificados","",fmt(p.vAz),f1(p.vSt)]),hl(["","Viajes pendientes",fmt(P.pend||0),"",""])];
   const so=["","Viajes a solicitar",fmt(p.sol),"",""];so.sub=1;R2.push(so);
@@ -593,13 +600,47 @@ function mailText(k){
   const T=clasifTables(),line=r=>r.filter(c=>c!=="").join(" · ");
   return["Buenas, ¿cómo van?","","Paso el stock de Env. 1000 x 12 y la proyección de clasificación.","","ENV. 1000 x 12 CERVEZA (código · descripción · paletas · paletas x viaje · camiones)",...T[0][2].map(line),"","CLASIFICACIÓN (paletas · viajes Azul/Rojo · viajes Stella)",...T[1][2].map(line),"","Saludos."].join("\n");
 }
+function mail3Html(){
+  const p=proyCalc(),P=cur.proy,V=p.V,B="border:1px solid #a6a6a6;",F="font-family:Arial,sans-serif;font-size:10pt;",C="text-align:center;";
+  const td=(v,st)=>'<td style="'+F+'padding:2px 8px;white-space:nowrap;'+(st||"")+'">'+v+'</td>';
+  const desc=l=>{let h=esc(l);
+    if(/Ambar En Esq Stella/i.test(l))return{h,st:"background:#8b5a2b;color:#ffffff;font-weight:bold;"};
+    if(/FLI/i.test(l))return{h,st:"font-weight:bold;font-style:italic;"};
+    if(/Sin Clasificar/i.test(l))return{h,st:"font-weight:bold;"};
+    h=h.replace(/100% Azul/,'<b>100%</b> <b style="color:#1f5fbf">Azul</b>').replace(/esqueleto Azul/i,'<b style="color:#1f5fbf">esqueleto Azul</b>').replace(/100% En Esq Stella/,'<b><i>100%</i></b> <b style="color:#00a050"><i>En Esq Stella</i></b>');
+    return{h,st:""}};
+  const head='<tr>'+td("<b>Código</b>","border-bottom:1px solid #000;")+td("<b>Descripción</b>","border-bottom:1px solid #000;")+td("<b>Stock Vacíos</b><br><b>(en Paletas)</b>",C+"border-bottom:1px solid #000;")+td("<b>Paletas</b><br><b>x viajes</b>",C+"border-bottom:1px solid #000;")+td("<b>Camiones</b>",C+"border-bottom:1px solid #000;")+'</tr>';
+  const body=p.L.map(s=>{const q=Q(s.id),d=desc(s.c3.label||s.nombre),vj=s.viaje||V;
+    if(s.sc)return'<tr>'+td("",B)+td(d.h,B+d.st)+td(fmt(q),B+C+"background:#ff0000;color:#ffffff;font-weight:bold;")+td("",B)+td("",B)+'</tr>';
+    return'<tr>'+td("<b>"+esc(s.codigo||"")+"</b>",B+C+(/FLI/i.test(s.c3.label||"")?"font-style:italic;":""))+td(d.h,B+d.st)+td(fmt(q),B+C+(q?"font-weight:bold;":""))+td(vj,B+C)+td(fmt(Math.round(q/vj)),B+C)+'</tr>'}).join("");
+  const tot=p.L.reduce((a,s)=>a+Q(s.id),0),tc=p.L.filter(s=>!s.sc).reduce((a,s)=>a+Math.round(Q(s.id)/(s.viaje||V)),0),Y="background:#fff2a8;font-weight:bold;"+B;
+  const t1='<table style="border-collapse:collapse">'+head+body+'<tr>'+td("",Y)+td("Env. 1000 x 12 Cerveza",Y+C)+td(fmt(tot),Y+C)+td("",Y)+td(fmt(tc),Y+C)+'</tr></table>';
+  const BL="#1f5fbf",RD="#c00000",BX="border-left:1px solid #000;border-right:1px solid #000;",BE="background:#eeece1;";
+  const pal=t=>Number((t&&t.a)||0);
+  const row=(sec,lab,v,a,st,o={})=>'<tr>'+td(sec?"<b>"+esc(sec)+"</b>":"",o.secst||"")+td(lab,"text-align:right;"+(o.lst||"")+(o.bg||""))+td(v,C+(o.vst||"")+(o.bg||""))+td(a,C+BX+"color:"+BL+";"+(o.ast||"")+(o.bg||"")+(o.bot||""))+td(st,C+BX+"color:"+BL+";"+(o.ast||"")+(o.bg||"")+(o.bot||""))+'</tr>';
+  const day=(d,lab)=>[row(lab,"Ingresos Chasis S/C",fmt(d.ingSC||0),"","",{vst:"color:"+RD+";font-weight:bold;"}),...["tm","tt","tn"].map((t,i)=>row("","clasif T."+"MTN"[i],fmt(pal(d[t])),fmt(Math.round(pal(d[t])/V)),f1(pal(d[t])/(STELLA_DIV*V)),{vst:"color:"+BL+";"}))];
+  const t2='<table style="border-collapse:collapse;margin-top:16px">'
+    +'<tr>'+td("")+td("")+td("")+td("<b>viajes</b>",C+"border-top:1px solid #000;border-left:1px solid #000;border-right:1px solid #000;\" colspan=\"2")+'</tr>'
+    +'<tr>'+td("")+td("")+td("<b>Paletas</b>",C)+td("<b>AZUL/ROJO</b>",C+BX+"border-top:1px solid #000;border-bottom:1px solid #000;")+td("<b>STELLA</b>",C+BX+"border-top:1px solid #000;border-bottom:1px solid #000;")+'</tr>'
+    +row("","<b>Stock Clasificado</b>","<b>"+fmt(p.cl)+"</b>",fmt(p.azV),fmt(Math.round(p.stX)),{lst:"color:"+BL+";",vst:"background:#d9d9d9;"})
+    +row("","Envases Sin Clasificar","<b>"+fmt(p.sc0)+"</b>","","",{vst:"color:"+RD+";"})
+    +day(P.d1,"HOY").join("")
+    +row("","<b>saldo S/C Mañana 05hs</b>","<b>"+fmt(p.sal1)+"</b>","","",{bg:BE,vst:"color:"+RD+";"})
+    +day(P.d2,dm(nextDay(cur.fecha))).join("")
+    +row("","<b>saldo S/C 21 hs</b>","<b>"+fmt(p.sal2)+"</b>","","",{bg:BE,vst:"color:"+RD+";"})
+    +row("","<b>Viajes clasificados</b>","","<b>"+fmt(p.vAz)+"</b>","<b>"+f1(p.vSt)+"</b>",{lst:"color:"+BL+";",bot:"border-bottom:1px solid #000;"})
+    +row("","<b>Viajes pendientes</b>","<b>"+fmt(P.pend||0)+"</b>","","",{ast:"border:0;"})
+    +row("","<b>Viajes a solicitar</b>","<b>"+fmt(p.sol)+"</b>","","",{lst:"color:"+RD+";",vst:"color:"+RD+";",ast:"border:0;"})
+    +'</table>';
+  return t1+t2;
+}
 function mailBody(k){
   if(k==="stock"){const T=stockTables(),t=T.map(([c,h,r])=>tbl(h,r,{inline:1}));
     return{html:'<p>Buenas, ¿cómo van?</p><p>Paso el stock de Paletas, Chapadur y Barriles que tenemos en el CD.</p><table style="border-collapse:collapse"><tr><td style="vertical-align:top;padding:0 18px 0 0">'+t[0]+'</td><td style="vertical-align:top;padding:0 18px 0 0">'+t[1]+'</td><td style="vertical-align:top">'+t[2]+'</td></tr></table><p>Saludos.</p>',text:mailText(k)}}
   if(k==="viajes"){const L=viajesList().filter(v=>v.on&&v.n>0&&v.label.trim());
     return{html:'<p>Buenas, ¿cómo van?</p><p>Tenemos los siguientes viajes para activar.</p>'+(L.length?L.map(v=>'<p>'+esc(vtxt(v))+'</p>').join(""):'<p><i>(sin viajes cargados)</i></p>')+'<p>Saludos.</p>',text:mailText(k)}}
   const T=clasifTables();
-  return{html:'<p>Buenas, ¿cómo van?</p><p>Paso el stock de Env. 1000 x 12 y la proyección de clasificación.</p>'+tbl(T[0][1],T[0][2],{inline:1,lc:2})+tbl(T[1][1],T[1][2],{inline:1,lc:2})+'<p>Saludos.</p>',text:mailText(k)};
+  return{html:'<p>Buenas, ¿cómo van?</p><p>Paso el stock de Env. 1000 x 12 y la proyección de clasificación.</p>'+mail3Html()+'<p>Saludos.</p>',text:mailText(k)};
 }
 function setLinks(k){
   const c=cfg[k],to=addr(c.to),cc=addr(c.cc),sj=subj(k),body=mailText(k),E=encodeURIComponent;
@@ -611,13 +652,13 @@ function setLinks(k){
 }
 function renderVj(){
   const L=viajesList();
-  $("vj").innerHTML=L.length?L.map((v,i)=>'<tr data-i="'+i+'"><td><input type="checkbox" data-v="on" aria-label="Incluir" '+(v.on?"checked":"")+'></td><td class="n"><input inputmode="numeric" class="num" data-v="n" value="'+v.n+'" aria-label="Viajes"></td><td><input type="text" data-v="label" value="'+esc(v.label)+'" aria-label="Detalle"></td></tr>').join(""):'<tr><td colspan="3" style="color:var(--mut)">Ninguna línea llega a un viaje completo. Podés agregar uno a mano.</td></tr>';
+  $("vj").innerHTML=L.length?L.map((v,i)=>'<tr data-i="'+i+'"><td><input type="checkbox" data-v="on" aria-label="Incluir" '+(v.on?"checked":"")+'></td><td class="n"><input inputmode="numeric" class="num" data-v="n" value="'+v.n+'" aria-label="Viajes"></td><td><input type="text" data-v="label" value="'+esc(v.label)+'" aria-label="Detalle">'+(v.manual?"":'<small style="color:var(--mut)">'+fmt(v.pal)+' pal. ÷ '+v.viaje+(v.n!==v.auto?' · calculado: '+v.auto:'')+'</small>')+'</td></tr>').join(""):'<tr><td colspan="3" style="color:var(--mut)">No hay líneas marcadas para este mail. En Catálogo → Editar → "Texto en viajes para activar".</td></tr>';
 }
 function renderPj(){
   const P=cur.proy,inp=(p,v)=>'<input inputmode="numeric" class="num" data-p="'+p+'" value="'+(v||"")+'" placeholder="0">';
   const r=(lab,f)=>'<tr><td class="lbl">'+lab+'</td><td class="n">'+f("d1")+'</td><td class="n">'+f("d2")+'</td></tr>';
   $("pd1").textContent="Hoy "+dm(cur.fecha);$("pd2").textContent=dm(nextDay(cur.fecha));
-  $("pj").innerHTML=r("Ingresos chasis S/C",d=>inp(d+".ingSC",P[d].ingSC))+r("Ingresos chasis clasificados",d=>inp(d+".ingCl",P[d].ingCl))+["tm","tt","tn"].map((t,i)=>r("Clasif T."+"MTN"[i]+" (turno "+["mañana","tarde","noche"][i]+")",d=>inp(d+"."+t+".a",P[d][t].a))).join("");
+  $("pj").innerHTML=r("Ingresos chasis S/C",d=>inp(d+".ingSC",P[d].ingSC))+["tm","tt","tn"].map((t,i)=>r("Clasif T."+"MTN"[i]+" (turno "+["mañana","tarde","noche"][i]+")",d=>inp(d+"."+t+".a",P[d][t].a))).join("");
   $("p-pend").value=P.pend||"";
 }
 function renderCfg(){document.querySelectorAll("[data-cfg]").forEach(i=>{i.readOnly=!isAdmin;i.title=isAdmin?"":"Solo el administrador cambia destinatarios";if(document.activeElement===i)return;const [k,f]=i.dataset.cfg.split(".");i.value=cfg[k][f]||""});for(const k in DEF)setLinks(k)}
@@ -629,12 +670,13 @@ function renderMails(){
   renderVj();renderPj();renderCfg();for(const k in DEF)preview(k);renderSent();
 }
 $("vj").addEventListener("input",e=>{
-  const t=e.target,tr=t.closest("tr[data-i]");if(!tr)return;cur.viajes=viajesList().map(v=>({...v}));const v=cur.viajes[tr.dataset.i];
-  if(t.dataset.v==="on")v.on=t.checked;else if(t.dataset.v==="n"){t.value=t.value.replace(/\D/g,"");v.n=num(t.value)}else v.label=t.value;
+  const t=e.target,tr=t.closest("tr[data-i]");if(!tr)return;const row=viajesList()[tr.dataset.i];if(!row)return;
+  const ov=vov();let o=ov.find(x=>x.id===row.id);if(!o){o={id:row.id};ov.push(o)}
+  if(t.dataset.v==="on")o.on=t.checked;else if(t.dataset.v==="n"){t.value=t.value.replace(/\D/g,"");o.n=num(t.value)}else o.label=t.value;
   saveDraft();preview("viajes");renderStats();autoSave();
 });
-$("vj-add").addEventListener("click",()=>{cur.viajes=viajesList().map(v=>({...v}));cur.viajes.push({id:"",label:"",n:1,on:true});saveDraft();renderVj();preview("viajes");const ins=$("vj").querySelectorAll('input[type=text]');ins[ins.length-1].focus()});
-$("vj-reset").addEventListener("click",()=>{cur.viajes=null;saveDraft();renderVj();preview("viajes")});
+$("vj-add").addEventListener("click",()=>{vov().push({id:"m"+Date.now().toString(36),manual:true,label:"",n:1,on:true});saveDraft();renderVj();preview("viajes");const ins=$("vj").querySelectorAll('input[type=text]');ins[ins.length-1].focus();autoSave()});
+$("vj-reset").addEventListener("click",()=>{cur.proy.vov=[];saveDraft();renderVj();preview("viajes");autoSave()});
 $("v-mails").addEventListener("input",e=>{
   const t=e.target;
   if(t.dataset.cfg){const [k,f]=t.dataset.cfg.split(".");cfg[k][f]=t.value;setLinks(k);if(f==="subject")preview(k);return}
@@ -833,7 +875,7 @@ $("login-form").addEventListener("submit",async e=>{
   $("l-btn").disabled=true;$("l-btn").textContent="Ingresando…";$("l-err").textContent="";
   const email=u.includes("@")?u:u+"@"+(CFG.USER_DOMAIN||"conteo.local");
   const {data,error}=await sb.auth.signInWithPassword({email,password:pw});
-  if(error)return showLogin(/invalid/i.test(error.message)?"Usuario o contraseña incorrectos.":"No se pudo ingresar: "+error.message);
+  if(error){const m=error.message||"";return showLogin(/api ?key|apikey|jwt/i.test(m)?"La clave de Supabase de config.js no es válida ("+m+"). Probá con la clave anon (Legacy API Keys).":/invalid login|invalid_credentials|invalid credentials/i.test(m)?"Usuario o contraseña incorrectos.":/not confirmed/i.test(m)?"El usuario no está confirmado: en Supabase marcá Auto Confirm o confirmalo.":/fetch|network/i.test(m)?"No hay conexión con Supabase. Revisá la URL de config.js o la red.":"No se pudo ingresar: "+m)}
   $("l-pass").value="";start(data.user);
 });
 $("u-out").addEventListener("click",async()=>{await sb.auth.signOut();location.hash="";location.reload()});
